@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         宝宝骑士
 // @namespace    px.room.util
-// @version      1.4.2
+// @version      1.5.0
 // @author       zuoaj
 // @description  Room page helper
 // @match        *://*.douyu.com/*
 // @match        *://*.douyucdn.cn/*
 // @match        *://*.douyucdn.com/*
-// @run-at       document-idle
+// @run-at       document-start
 // @grant        none
 // ==/UserScript==
 
@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  const SCRIPT_VERSION = '1.4.2';
+  const SCRIPT_VERSION = '1.5.0';
   const ROOM_LINK = 'https://www.douyu.com/9046690';
 
   /* ==================================================================
@@ -24,6 +24,7 @@
    * ================================================================== */
   const CONFIG = {
     HISTORY_KEY: 'px.battle.history.v1',
+    BOSS_MODE_KEY: 'px.boss.mode.v1',
     HISTORY_MAX: 20,
     ONLINE_CONFIG_URL: 'https://wconf.douyucdn.cn/resource/common/activity/acthero_w.json',
     EXPECTED_FRONT_BUNDLE: 'index-B_3sW5Lw.js',
@@ -4079,6 +4080,342 @@
   function isTopWindow() {
     return safe(() => window === window.top, false);
   }
+
+  /* ================= 老板模式（视觉遮罩，不暂停游戏） =================
+   * 顶层窗口持久化开关并向游戏 iframe 广播；iframe 也挂遮罩，以覆盖 Fullscreen API
+   * 只显示通用任务字段，不直接出现直播 / 游戏词汇。不要隐藏 iframe 或 canvas：否则浏览器
+   * 可能暂停 rAF、改变 Cocos 尺寸或让自动操作失效。
+   */
+  const bossMode = {
+    active: false,
+    root: null,
+    style: null,
+    timer: null,
+    chromeObserver: null,
+    chromeObservedNode: null,
+  };
+
+  function readBossMode() {
+    return safe(() => localStorage.getItem(CONFIG.BOSS_MODE_KEY) === '1', false);
+  }
+
+  function writeBossMode(on) {
+    return safe(() => {
+      localStorage.setItem(CONFIG.BOSS_MODE_KEY, on ? '1' : '0');
+      return true;
+    }, false);
+  }
+
+  function allowedBossOrigin(origin) {
+    return safe(() => {
+      const host = new URL(origin).hostname;
+      return /(^|\.)(douyu\.com|douyucdn\.cn|douyucdn\.com)$/i.test(host);
+    }, false);
+  }
+
+  function bossLiveState() {
+    const cands = [];
+    safe(() => {
+      const frames = Array.from(document.querySelectorAll('iframe'));
+      frames.forEach(f => {
+        const s = f.contentWindow && f.contentWindow._pxState;
+        if (s) cands.push(s);
+      });
+    }, null);
+    if (window._pxState) cands.push(window._pxState);
+    return cands.find(s => s && s.active) || cands[0] || state;
+  }
+
+  function bossCss() {
+    return `
+      html.px-boss-active{background:#0a0e13 !important}
+      html.px-boss-active #px-icon,
+      html.px-boss-active #px-hud,
+      html.px-boss-active #px-simple,
+      html.px-boss-active #px-dock,
+      html.px-boss-active #px-mask{visibility:hidden !important;pointer-events:none !important}
+      #px-boss-mode[hidden]{display:none !important}
+      #px-boss-mode{position:fixed !important;inset:0 !important;z-index:2147483647 !important;
+        display:flex !important;align-items:center;justify-content:center;box-sizing:border-box;
+        overflow:auto;padding:clamp(18px,4vw,64px);background:#0a0e13;color:#aeb9b3;
+        font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+        letter-spacing:.01em;text-align:left;user-select:none;isolation:isolate;contain:strict}
+      #px-boss-mode .px-boss-shell{width:min(860px,100%);border:1px solid #26323d;background:#0e141b;
+        box-shadow:0 24px 80px rgba(0,0,0,.42)}
+      #px-boss-mode .px-boss-bar{height:38px;display:flex;align-items:center;gap:7px;padding:0 13px;
+        border-bottom:1px solid #26323d;background:#111923;color:#71808b;font-size:11px}
+      #px-boss-mode .px-boss-lamp{width:7px;height:7px;border-radius:50%;background:#34414b}
+      #px-boss-mode .px-boss-path{margin-left:7px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #px-boss-mode .px-boss-detach{border:0;background:transparent;color:#71808b;padding:4px 2px;
+        font:inherit;cursor:pointer}
+      #px-boss-mode .px-boss-detach:hover{color:#d6dfda}
+      #px-boss-mode .px-boss-detach:focus-visible{outline:1px solid #6fd39a;outline-offset:3px}
+      #px-boss-mode .px-boss-main{padding:clamp(20px,4vw,42px)}
+      #px-boss-mode .px-boss-command{margin:0 0 24px;color:#d6dfda;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #px-boss-mode .px-boss-prompt{color:#6fd39a}
+      #px-boss-mode .px-boss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+        border-top:1px solid #26323d;border-left:1px solid #26323d}
+      #px-boss-mode .px-boss-cell{min-width:0;padding:15px 17px;border-right:1px solid #26323d;
+        border-bottom:1px solid #26323d}
+      #px-boss-mode .px-boss-label{display:block;margin-bottom:4px;color:#65737e;font-size:10px;
+        letter-spacing:.16em}
+      #px-boss-mode .px-boss-value{display:block;color:#c6d0cb;font-size:14px;overflow:hidden;
+        text-overflow:ellipsis;white-space:nowrap}
+      #px-boss-mode .px-boss-value.ok{color:#6fd39a}
+      #px-boss-mode .px-boss-meter{height:2px;margin-top:10px;background:#1d2831;overflow:hidden}
+      #px-boss-mode .px-boss-meter i{display:block;width:0;height:100%;background:#7aa2d6;transition:width .2s linear}
+      #px-boss-mode .px-boss-foot{display:flex;justify-content:space-between;gap:16px;margin-top:22px;
+        color:#596671;font-size:10px}
+      #px-boss-mode .px-boss-pulse{display:inline-block;width:6px;height:6px;margin-right:7px;
+        border-radius:50%;background:#6fd39a}
+      @media (max-width:560px){
+        #px-boss-mode{padding:12px;align-items:flex-start}
+        #px-boss-mode .px-boss-shell{margin-top:8px}
+        #px-boss-mode .px-boss-grid{grid-template-columns:1fr}
+      }
+      @media (prefers-reduced-motion:reduce){#px-boss-mode .px-boss-meter i{transition:none}}
+    `;
+  }
+
+  function ensureBossUI() {
+    let style = document.getElementById('px-boss-css');
+    if (!style) {
+      const parent = document.head || document.documentElement;
+      if (!parent) return null;
+      style = document.createElement('style');
+      style.id = 'px-boss-css';
+      parent.appendChild(style);
+    }
+    style.textContent = bossCss();
+    bossMode.style = style;
+
+    let root = document.getElementById('px-boss-mode');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'px-boss-mode';
+      root.hidden = true;
+      root.setAttribute('role', 'application');
+      root.setAttribute('aria-label', 'Local process monitor');
+      root.innerHTML = `
+        <section class="px-boss-shell">
+          <header class="px-boss-bar">
+            <i class="px-boss-lamp"></i><i class="px-boss-lamp"></i><i class="px-boss-lamp"></i>
+            <span class="px-boss-path">ops@local-node: ~/workspace</span>
+            <button type="button" class="px-boss-detach" title="Alt+Shift+B">detach</button>
+          </header>
+          <main class="px-boss-main">
+            <p class="px-boss-command"><span class="px-boss-prompt">$</span> watch -n 2 taskctl status --compact</p>
+            <div class="px-boss-grid">
+              <div class="px-boss-cell"><span class="px-boss-label">SERVICE</span><b class="px-boss-value ok" data-boss="service">INITIALIZING</b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">JOB</span><b class="px-boss-value" data-boss="job">queue--- </b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">RUN</span><b class="px-boss-value" data-boss="run">000 / ∞</b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">STEP</span><b class="px-boss-value" data-boss="step">node---</b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">PROGRESS</span><b class="px-boss-value" data-boss="progress">0%</b><div class="px-boss-meter"><i data-boss-meter></i></div></div>
+              <div class="px-boss-cell"><span class="px-boss-label">HEALTH</span><b class="px-boss-value" data-boss="health">-- / --</b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">EVENTS</span><b class="px-boss-value" data-boss="events">0 processed</b></div>
+              <div class="px-boss-cell"><span class="px-boss-label">LATENCY</span><b class="px-boss-value" data-boss="latency">awaiting sample</b></div>
+            </div>
+            <footer class="px-boss-foot"><span><i class="px-boss-pulse"></i>local session attached</span><time data-boss="clock">----</time></footer>
+          </main>
+        </section>`;
+      (document.body || document.documentElement).appendChild(root);
+    }
+    bossMode.root = root;
+    const detach = root.querySelector('.px-boss-detach');
+    if (detach) detach.onclick = () => requestBossToggle(false);
+    return root;
+  }
+
+  function setBossText(name, value) {
+    const el = bossMode.root && bossMode.root.querySelector('[data-boss="' + name + '"]');
+    if (el) el.textContent = value;
+  }
+
+  function updateBossStatus() {
+    if (MY_GEN !== window._pxGen) {
+      if (bossMode.timer) clearInterval(bossMode.timer);
+      bossMode.timer = null;
+      return;
+    }
+    if (!bossMode.active) return;
+    const s = bossLiveState() || {};
+    const cfg = s.cfg || {};
+    const bt = s.battleStats || {};
+    const b = s.boostStats || {};
+    const phase = cfg.autoIdle === false ? 'PAUSED' : ({
+      battle: 'RUNNING', starting: 'WARMING', ending: 'FLUSHING', home: 'IDLE',
+      stopped: 'HALTED', resting: 'COOLDOWN', init: 'INITIALIZING',
+    })[s.phase] || 'STANDBY';
+    const stage = normalizeStage(s.currentStage);
+    const done = Math.max(0, Number(s.rounds) || 0);
+    const limit = Math.max(0, Number(cfg.maxRounds) || 0);
+    const step = Math.max(0, Number(bt.level) || 0);
+    const progress = Math.max(0, Math.min(100, Number(bt.expPct) || 0));
+    const hp = b.curHP == null ? (s.playerHP == null ? '--' : s.playerHP) : b.curHP;
+    const maxHP = b.curMaxHP == null ? '--' : b.curMaxHP;
+    const events = Math.max(0, Number(bt.kills) || 0);
+    const latency = s.network && s.network.total
+      ? (Math.max(0, Number(s.network.lastLatencyMs) || 0) + ' ms') : 'awaiting sample';
+    setBossText('service', phase);
+    setBossText('job', stage === null ? 'queue---' : 'queue-' + String(stage).padStart(3, '0'));
+    setBossText('run', String(done).padStart(3, '0') + ' / ' + (limit ? String(limit).padStart(3, '0') : '∞'));
+    setBossText('step', step ? 'node-' + String(step).padStart(3, '0') : 'node---');
+    setBossText('progress', progress + '%');
+    setBossText('health', hp + ' / ' + maxHP);
+    setBossText('events', events + ' processed');
+    setBossText('latency', latency);
+    setBossText('clock', new Date().toLocaleString('sv-SE', { hour12: false }));
+    const meter = bossMode.root && bossMode.root.querySelector('[data-boss-meter]');
+    if (meter) meter.style.width = progress + '%';
+  }
+
+  function maskBossBrowserChrome() {
+    if (!isTopWindow() || !bossMode.active) return;
+    const shared = window._pxBossChrome || (window._pxBossChrome = {
+      masked: false, originalTitle: '', icons: [],
+    });
+    if (!shared.masked) {
+      shared.originalTitle = document.title || '';
+      shared.masked = true;
+    }
+    if (document.title !== 'Terminal — local') {
+      // document-start 时站点标题可能尚未解析；记住之后出现的最新真实标题，退出时再还原。
+      if (document.title) shared.originalTitle = document.title;
+      document.title = 'Terminal — local';
+    }
+    Array.from(document.querySelectorAll('link[rel~="icon"]')).forEach(link => {
+      if (link.id === 'px-boss-favicon') return;
+      if (!shared.icons.some(x => x.node === link)) {
+        shared.icons.push({ node: link, rel: link.getAttribute('rel') });
+      }
+      if (link.getAttribute('rel') !== 'px-disabled-icon') link.setAttribute('rel', 'px-disabled-icon');
+    });
+    let icon = document.getElementById('px-boss-favicon');
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.id = 'px-boss-favicon';
+      icon.rel = 'icon';
+      icon.href = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2210%22 fill=%22%230a0e13%22/%3E%3Cpath d=%22M16 20l12 12-12 12M32 44h16%22 fill=%22none%22 stroke=%22%236fd39a%22 stroke-width=%226%22/%3E%3C/svg%3E';
+      (document.head || document.documentElement).appendChild(icon);
+    }
+  }
+
+  function restoreBossBrowserChrome() {
+    if (!isTopWindow()) return;
+    const shared = window._pxBossChrome;
+    if (!shared || !shared.masked) return;
+    shared.masked = false;
+    document.title = shared.originalTitle;
+    shared.icons.forEach(x => {
+      if (!x.node || !x.node.isConnected) return;
+      if (x.rel == null) x.node.removeAttribute('rel');
+      else x.node.setAttribute('rel', x.rel);
+    });
+    shared.icons = [];
+    const icon = document.getElementById('px-boss-favicon');
+    if (icon) icon.remove();
+  }
+
+  function watchBossBrowserChrome() {
+    if (!isTopWindow() || bossMode.chromeObserver || typeof MutationObserver !== 'function') return;
+    const observer = new MutationObserver(() => {
+      if (MY_GEN !== window._pxGen) {
+        observer.disconnect();
+        bossMode.chromeObserver = null;
+        bossMode.chromeObservedNode = null;
+        return;
+      }
+      maskBossBrowserChrome();
+      // document-start 极早阶段可能还没有 head；出现后缩小监听范围，避免观察直播 DOM 更新。
+      if (document.head && bossMode.chromeObservedNode !== document.head) {
+        observer.disconnect();
+        bossMode.chromeObservedNode = document.head;
+        observer.observe(document.head, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['rel'] });
+      }
+    });
+    const target = document.head || document.documentElement;
+    if (!target) return;
+    bossMode.chromeObserver = observer;
+    bossMode.chromeObservedNode = target;
+    observer.observe(target, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['rel'] });
+  }
+
+  function broadcastBossMode(on) {
+    if (!isTopWindow()) return;
+    Array.from(document.querySelectorAll('iframe')).forEach(frame => {
+      safe(() => frame.contentWindow.postMessage({ type: 'px-boss-sync', on: !!on }, '*'), null);
+    });
+  }
+
+  function setBossMode(on, persist, broadcast) {
+    bossMode.active = !!on;
+    window._pxBossActive = bossMode.active;
+    const root = ensureBossUI();
+    if (!root) {
+      if (persist && isTopWindow()) writeBossMode(bossMode.active);
+      if (broadcast && isTopWindow()) broadcastBossMode(bossMode.active);
+      return;
+    }
+    root.hidden = !bossMode.active;
+    document.documentElement.classList.toggle('px-boss-active', bossMode.active);
+    if (document.body) document.body.classList.toggle('px-boss-active', bossMode.active);
+    if (bossMode.active) {
+      updateBossStatus();
+      if (!bossMode.timer) bossMode.timer = setInterval(updateBossStatus, 2000);
+      if (isTopWindow()) {
+        maskBossBrowserChrome();
+        watchBossBrowserChrome();
+      }
+    } else {
+      if (bossMode.timer) clearInterval(bossMode.timer);
+      bossMode.timer = null;
+      if (bossMode.chromeObserver) bossMode.chromeObserver.disconnect();
+      bossMode.chromeObserver = null;
+      bossMode.chromeObservedNode = null;
+      restoreBossBrowserChrome();
+    }
+    if (persist && isTopWindow()) writeBossMode(bossMode.active);
+    if (broadcast && isTopWindow()) broadcastBossMode(bossMode.active);
+  }
+
+  function requestBossToggle(force) {
+    if (isTopWindow()) {
+      setBossMode(typeof force === 'boolean' ? force : !bossMode.active, true, true);
+    } else {
+      safe(() => window.top.postMessage({ type: 'px-boss-toggle', force: typeof force === 'boolean' ? force : null }, '*'), null);
+    }
+  }
+
+  function initBossMode(initial) {
+    ensureBossUI();
+    setBossMode(!!initial, false, false);
+    document.addEventListener('keydown', e => {
+      if (MY_GEN !== window._pxGen || e.repeat || !e.altKey || !e.shiftKey || (e.code !== 'KeyB' && String(e.key).toLowerCase() !== 'b')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      requestBossToggle();
+    }, true);
+    window.addEventListener('message', ev => {
+      if (MY_GEN !== window._pxGen || !ev.data || !allowedBossOrigin(ev.origin)) return;
+      if (ev.data.type === 'px-boss-ready' && isTopWindow()) {
+        safe(() => ev.source.postMessage({ type: 'px-boss-sync', on: bossMode.active }, '*'), null);
+      } else if (ev.data.type === 'px-boss-toggle' && isTopWindow()) {
+        const force = typeof ev.data.force === 'boolean' ? ev.data.force : !bossMode.active;
+        setBossMode(force, true, true);
+      } else if (ev.data.type === 'px-boss-sync' && !isTopWindow()) {
+        setBossMode(!!ev.data.on, false, false);
+      }
+    });
+    if (!isTopWindow()) {
+      safe(() => window.top.postMessage({ type: 'px-boss-ready' }, '*'), null);
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      ensureBossUI();
+      setBossMode(bossMode.active, false, false);
+      if (isTopWindow()) broadcastBossMode(bossMode.active);
+    }, { once: true });
+  }
+
   function removeInjectedUI() {
     ['px-ui', 'px-dock', 'px-icon', 'px-simple', 'px-mask', 'px-hud', 'px-dock-css'].forEach(id => {
       const el = document.getElementById(id);
@@ -4157,6 +4494,10 @@
         color:#f0b08e;border-radius:6px;padding:6px 0;cursor:pointer;font:12px inherit}
       #px-game-restart:hover{border-color:#e58d63;color:#ffd0b8}
       #px-game-restart:disabled{opacity:.6;cursor:wait}
+      #px-boss-open{display:block;width:100%;margin-top:10px;border:1px solid #355166;background:#15232e;
+        color:#9bc6df;border-radius:6px;padding:6px 0;cursor:pointer;font:12px inherit}
+      #px-boss-open:hover{border-color:#6fa7c7;color:#d2ebfa}
+      #px-boss-open:focus-visible{outline:2px solid #6fa7c7;outline-offset:2px}
       #px-pro-open{display:block;width:100%;margin-top:10px;border:1px solid #3a3f4a;background:#252830;
         color:#ddd;border-radius:6px;padding:6px 0;cursor:pointer;font:12px inherit}
       #px-pro-open:hover{border-color:#e8c36a;color:#e8c36a}
@@ -4314,6 +4655,7 @@
       </div>
       <div class="px-battleline" id="px-s-battle">未进入战斗</div>
       <div id="px-simple-st">—</div>
+      <button type="button" id="px-boss-open" title="快捷键 Alt+Shift+B">老板模式</button>
       <button type="button" id="px-game-restart">卡住了？重启游戏</button>
       <button type="button" id="px-pro-open">专业配置</button>`;
 
@@ -5046,6 +5388,7 @@
         }, ok ? 5000 : 2200);
       }
     };
+    $id('px-boss-open').onclick = () => requestBossToggle(true);
     $id('px-pro-open').onclick = () => { fillCfg(); setProTab('config'); setProOpen(true); };
 
     /* ─────────── 状态区 ─────────── */
@@ -5461,6 +5804,8 @@
 
   // 只在直播间顶层挂图标；游戏 iframe 里若有上次留下的，顺手清掉
   const isTop = isTopWindow();
+  // document-start 阶段优先恢复老板模式；顶层负责持久化，子 frame 等待同步。
+  initBossMode(isTop ? readBossMode() : false);
   const bootUI = () => {
     try { setupUI(); } catch (e) { try { console.warn('[px] ui', e && e.message); } catch (x) {} }
   };
