@@ -7,6 +7,7 @@ DyPlus 是一个面向斗鱼网页端的油猴脚本集合。仓库中的每个�
 | 脚本 | 简介 | 文档 | 安装入口 |
 | --- | --- | --- | --- |
 | 宝宝骑士 | 为斗鱼「魔法骑士」活动提供自动循环、走位、选卡和角色切换等辅助功能 | [查看说明](./scripts/baby-knight/README.md) | [打开用户脚本](./scripts/baby-knight/baby-knight.user.js) |
+| 合成大西瓜 | 为斗鱼「合成大西瓜」提供未来队列展示、落点建议与自动投放（西瓜优先策略） | [查看说明](./scripts/big-watermelon/README.md) | [打开用户脚本](./scripts/big-watermelon/big-watermelon.user.js) |
 
 > 使用前请阅读各脚本的说明。网页结构或活动接口更新后，脚本可能失效；自动化功能也可能带来账号风险，请自行判断并谨慎使用。
 
