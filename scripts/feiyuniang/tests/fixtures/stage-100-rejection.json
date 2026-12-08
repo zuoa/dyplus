@@ -1,0 +1,319 @@
+{
+  "source": "Sanitized summary of the user-provided v1.1.0 diagnostic; absolute timestamps removed.",
+  "settings": {
+    "lockHp": true,
+    "thunderLR": true,
+    "attackMul": 5
+  },
+  "engine": {
+    "coreHp": 20,
+    "serverHp": 20,
+    "totalSpawnedHp": 6883355,
+    "remainingEnemies": 0,
+    "pendingSpawns": 0,
+    "report": {
+      "totalDmg": 6883355,
+      "skillDmg": 0,
+      "invalidDmg": 0,
+      "cardCount": 9,
+      "cardDmg": 6883355
+    }
+  },
+  "requests": [
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 1,
+      "eventType": 2,
+      "elapsedMs": 91,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 1,
+      "atMs": 0
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 2,
+      "eventType": 3,
+      "elapsedMs": 129,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 2,
+      "atMs": 987
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 3,
+      "eventType": 1,
+      "elapsedMs": 705,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 3,
+      "atMs": 3439
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 4,
+      "eventType": 2,
+      "elapsedMs": 96,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 4,
+      "atMs": 6148
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 5,
+      "eventType": 3,
+      "elapsedMs": 103,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 5,
+      "atMs": 6466
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 6,
+      "eventType": 3,
+      "elapsedMs": 99,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 6,
+      "atMs": 8127
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 7,
+      "eventType": 1,
+      "elapsedMs": 104,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 7,
+      "atMs": 8443
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 8,
+      "eventType": 3,
+      "elapsedMs": 101,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 8,
+      "atMs": 9656
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 9,
+      "eventType": 1,
+      "elapsedMs": 85,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 9,
+      "atMs": 13451
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 10,
+      "eventType": 3,
+      "elapsedMs": 88,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 10,
+      "atMs": 15552
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 11,
+      "eventType": 3,
+      "elapsedMs": 100,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 11,
+      "atMs": 16127
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 12,
+      "eventType": 1,
+      "elapsedMs": 82,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 12,
+      "atMs": 18458
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 13,
+      "eventType": 3,
+      "elapsedMs": 96,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 13,
+      "atMs": 19734
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 14,
+      "eventType": 1,
+      "elapsedMs": 107,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 14,
+      "atMs": 23552
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 15,
+      "eventType": 3,
+      "elapsedMs": 91,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 15,
+      "atMs": 24096
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 16,
+      "eventType": 1,
+      "elapsedMs": 219,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 16,
+      "atMs": 28556
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 17,
+      "eventType": 3,
+      "elapsedMs": 111,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 17,
+      "atMs": 30660
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 18,
+      "eventType": 2,
+      "elapsedMs": 92,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 18,
+      "atMs": 31488
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 19,
+      "eventType": 1,
+      "elapsedMs": 87,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 19,
+      "atMs": 33561
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 20,
+      "eventType": 3,
+      "elapsedMs": 129,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 20,
+      "atMs": 35763
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 21,
+      "eventType": 1,
+      "elapsedMs": 99,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 21,
+      "atMs": 38663
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 22,
+      "eventType": 3,
+      "elapsedMs": 104,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 22,
+      "atMs": 38823
+    },
+    {
+      "action": "stageEventReport",
+      "stage": 100,
+      "logId": 23,
+      "eventType": 3,
+      "elapsedMs": 157,
+      "httpStatus": 200,
+      "code": 0,
+      "serverLogId": 23,
+      "atMs": 42179
+    },
+    {
+      "action": "stageEnd",
+      "stage": 100,
+      "result": 1,
+      "curHp": 20,
+      "logIdList": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "stat": {
+        "totalDmg": 6883355,
+        "skillDmg": 0,
+        "invalidDmg": 0,
+        "cardCount": 9,
+        "cardDmg": 6883355
+      },
+      "elapsedMs": 130,
+      "httpStatus": 200,
+      "code": 1042100,
+      "atMs": 49610
+    }
+  ]
+}
